@@ -1,0 +1,779 @@
+{
+  "name": "Book Cover Validation System",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1cizJCKok-pdo4pcz4Kc536Y5dB1C4HPL",
+          "mode": "list",
+          "cachedResultName": "BookLeaf",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1cizJCKok-pdo4pcz4Kc536Y5dB1C4HPL"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "41b10d00-b2fd-4909-b563-7330d39f6385",
+      "name": "Google Drive Trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1744,
+        -96
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "i2pD0cX2HBZ2JbqG",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": ""
+        },
+        "options": {}
+      },
+      "id": "0c0db9f6-18ec-4862-84a3-e7e65ccf2e65",
+      "name": "Download File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1520,
+        -96
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "i2pD0cX2HBZ2JbqG",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "isbn",
+              "stringValue": "={{ $json.name.split('_')[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "30df4eb7-828d-425c-b9ec-95711cd4bdc7",
+      "name": "Extract ISBN",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -1296,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appISEOSK0nLjgu4o",
+          "mode": "list",
+          "cachedResultName": "Book Cover Validation",
+          "cachedResultUrl": "https://airtable.com/appISEOSK0nLjgu4o"
+        },
+        "table": "Authors",
+        "filterByFormula": "={ISBN}='{{$json.isbn}}'",
+        "options": {}
+      },
+      "id": "2abbd6b9-86ff-4ef9-8b86-a10dbfcd1b22",
+      "name": "Search Author",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [
+        -1072,
+        -96
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N5gufw0SXw2hjRsM",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractJSON(text) {\n  if (!text) return {};\n\n  // Remove markdown wrappers\n  text = text\n    .replace(/```json/g, '')\n    .replace(/```/g, '')\n    .trim();\n\n  // Extract JSON object\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n\n  if (!match) return {};\n\n  try {\n    return JSON.parse(match[0]);\n  } catch (e) {\n    return {};\n  }\n}\n\n// Get first input item\nconst input = $input.first().json;\n\n// Handle array response format\nlet rawText = '';\n\nif (Array.isArray(input)) {\n  rawText =\n    input?.[0]?.content?.[0]?.text || '';\n} else {\n  rawText =\n    input?.content?.[0]?.text ||\n    input?.message?.content ||\n    input?.output ||\n    '';\n}\n\n// Parse JSON safely\nconst parsed = extractJSON(rawText);\n\n// Final output\nreturn [\n  {\n    json: {\n      status: parsed.status || 'REVIEW NEEDED',\n\n      confidence_score:\n        parsed.confidence_score || 0,\n\n      issues_found: Array.isArray(parsed.issues_found)\n        ? parsed.issues_found.join(', ')\n        : parsed.issues_found || '',\n\n      correction_instructions: Array.isArray(parsed.correction_instructions)\n        ? parsed.correction_instructions.join(', ')\n        : parsed.correction_instructions || '',\n\n      raw_response: rawText,\n\n      isbn:\n        $('Extract ISBN').first().json.isbn || '',\n\n      fileName:\n        $('Extract ISBN').first().json.fileName || '',\n\n      fileUrl:\n        $('Extract ISBN').first().json.fileUrl || '',\n\n      authorEmail:\n        $('Search Author').first()?.json?.Email ||\n        'test@example.com'\n    }\n  }\n];"
+      },
+      "id": "a619870d-8dba-4212-8556-2726174d735c",
+      "name": "Parse AI JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -624,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "12e57efd-ead2-40bc-b457-7d0630f1bab1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "PASS",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "37b0d3a7-7e87-4f0b-9b78-fd0e39dcb70c",
+      "name": "IF PASS?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.authorEmail }}",
+        "subject": "Your Book Cover Passed Validation",
+        "message": "=Hello {{ $('Search Author').item.json['Author Name'] }},\n\nYour uploaded book cover has successfully passed our automated validation checks.\n\nValidation Status: PASS\n\nNo critical layout or spacing issues were detected.\n\nThank you for your submission.\n\nBest regards,\nBookLeaf Publishing\n",
+        "options": {}
+      },
+      "id": "bb0398d7-8be3-4cf1-8894-45e168a75e58",
+      "name": "Email PASS",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -192
+      ],
+      "webhookId": "7eb505da-ff83-43a1-87c5-0822d8018e57",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uF9RL8bllbmQ5YnI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appISEOSK0nLjgu4o",
+          "mode": "list",
+          "cachedResultName": "Book Cover Validation",
+          "cachedResultUrl": "https://airtable.com/appISEOSK0nLjgu4o"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl0gvhfzo9v21uar",
+          "mode": "list",
+          "cachedResultName": "Cover Reviews",
+          "cachedResultUrl": "https://airtable.com/appISEOSK0nLjgu4o/tbl0gvhfzo9v21uar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Author Email": "={{ $json.authorEmail }}",
+            "ISBN": "={{ $json.isbn }}",
+            "Status": "REVIEW NEEDED",
+            "Confidence Score": "={{ $json.confidence_score }}",
+            "Issues Found": "={{ $json.issues_found }}",
+            "Correction Instructions": "={{ $json.correction_instructions }}",
+            "Detection Timestamp": "={{ $now }}",
+            "AI Response": "={{ $json.raw_response }}",
+            "File URL": "={{ $('Google Drive Trigger').item.json.webContentLink }}",
+            "File Name": "={{ $('Google Drive Trigger').item.json.name }}"
+          },
+          "matchingColumns": [
+            "ISBN",
+            "Author Email"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "ISBN",
+              "displayName": "ISBN",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "File Name",
+              "displayName": "File Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "PASS",
+                  "value": "PASS"
+                },
+                {
+                  "name": "REVIEW NEEDED",
+                  "value": "REVIEW NEEDED"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Needs Correction",
+                  "value": "Needs Correction"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Confidence Score",
+              "displayName": "Confidence Score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Issues Found",
+              "displayName": "Issues Found",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Correction Instructions",
+              "displayName": "Correction Instructions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Author Email",
+              "displayName": "Author Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Detection Timestamp",
+              "displayName": "Detection Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "AI Response",
+              "displayName": "AI Response",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "File URL",
+              "displayName": "File URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Author",
+              "displayName": "Author",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8b75897b-d7b8-4a9a-8371-32189cc015db",
+      "name": "Airtable REVIEW",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        0
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N5gufw0SXw2hjRsM",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.fields['Author Email'] }}",
+        "subject": "Book Cover Requires Revision",
+        "message": "=Dear {{ $('Search Author').item.json['Author Name'] }},\n\nYour uploaded cover requires revision.\n\nIssues detected:\n{{ $json.fields['Issues Found'] }}\n\nCorrection Instructions:\n{{ $json.fields['Correction Instructions'] }}\n\nPlease resubmit after corrections.\n\nThank you,\nBookLeaf Publishing",
+        "options": {}
+      },
+      "id": "2dc96c6d-c4e9-4e55-aad1-eddd44ab9cdf",
+      "name": "Email REVIEW",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [
+        48,
+        0
+      ],
+      "webhookId": "7de95e4d-31db-476e-8ea1-686ae7aa2904",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uF9RL8bllbmQ5YnI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "text": "You are a professional book cover validation AI system for BookLeaf Publishing.\n\nAnalyze the uploaded front book cover and validate it against these rules.\n\nVALIDATION RULES:\n\n1. The bottom 9mm area of the front cover is reserved for the:\n   \"Winner of 21st Century Emily Dickinson Award\" badge.\n\n2. Mark REVIEW NEEDED only if:\n\n* text or important graphics clearly overlap the reserved bottom badge area\n* author name is visibly outside safe margins\n* text is too close to edges and risks trimming\n* text is illegible\n* image quality is noticeably pixelated\n* layout appears severely misaligned or unbalanced\n\n3. Minor spacing differences or conservative uncertainty should NOT automatically trigger REVIEW NEEDED.\n\n4. If the cover appears visually safe and readable, return PASS.\n\n5. Confidence Guidelines:\n\n* 95-100 → strong confidence, PASS\n* 75–94 → moderate confidence, REVIEW NEEDED\n* below 75 → REVIEW NEEDED\n\n6. Only mark REVIEW NEEDED when there is a clear or likely publishing issue.\n\nReturn ONLY valid JSON.\n\nJSON FORMAT:\n\n{\n\"status\": \"PASS or REVIEW NEEDED\",\n\"confidence_score\": 92,\n\"issues_found\": [\n\"Issue 1\"\n],\n\"correction_instructions\": [\n\"Instruction 1\"\n]\n}\n",
+        "imageUrls": "={{ $('Google Drive Trigger').item.json.webContentLink }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        -848,
+        -96
+      ],
+      "id": "6cb014eb-0494-462e-81e5-38f41e796dbe",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appISEOSK0nLjgu4o",
+          "mode": "list",
+          "cachedResultName": "Book Cover Validation",
+          "cachedResultUrl": "https://airtable.com/appISEOSK0nLjgu4o"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl0gvhfzo9v21uar",
+          "mode": "list",
+          "cachedResultName": "Cover Reviews",
+          "cachedResultUrl": "https://airtable.com/appISEOSK0nLjgu4o/tbl0gvhfzo9v21uar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Author Email": "={{ $json.authorEmail }}",
+            "ISBN": "={{ $json.isbn }}",
+            "Confidence Score": "={{ $json.confidence_score }}",
+            "Issues Found": "={{ $json.issues_found }}",
+            "Correction Instructions": "={{ $json.correction_instructions }}",
+            "Detection Timestamp": "={{ $now }}",
+            "AI Response": "={{ $json.raw_response }}",
+            "File URL": "={{ $('Google Drive Trigger').item.json.webContentLink }}",
+            "File Name": "={{ $('Google Drive Trigger').item.json.name }}",
+            "Status": "PASS"
+          },
+          "matchingColumns": [
+            "ISBN",
+            "Author Email"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "ISBN",
+              "displayName": "ISBN",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "File Name",
+              "displayName": "File Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "PASS",
+                  "value": "PASS"
+                },
+                {
+                  "name": "REVIEW NEEDED",
+                  "value": "REVIEW NEEDED"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Needs Correction",
+                  "value": "Needs Correction"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Confidence Score",
+              "displayName": "Confidence Score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Issues Found",
+              "displayName": "Issues Found",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Correction Instructions",
+              "displayName": "Correction Instructions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Author Email",
+              "displayName": "Author Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Detection Timestamp",
+              "displayName": "Detection Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "AI Response",
+              "displayName": "AI Response",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "File URL",
+              "displayName": "File URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Author",
+              "displayName": "Author",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "fc20431c-63ca-4596-b820-4142c6ba5ffd",
+      "name": "Airtable PASS",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        -192
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N5gufw0SXw2hjRsM",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download File": {
+      "main": [
+        [
+          {
+            "node": "Extract ISBN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract ISBN": {
+      "main": [
+        [
+          {
+            "node": "Search Author",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Author": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI JSON": {
+      "main": [
+        [
+          {
+            "node": "IF PASS?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF PASS?": {
+      "main": [
+        [
+          {
+            "node": "Airtable PASS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Airtable REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable REVIEW": {
+      "main": [
+        [
+          {
+            "node": "Email REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Parse AI JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable PASS": {
+      "main": [
+        [
+          {
+            "node": "Email PASS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "20687eb9-c2f5-4e37-8c9a-24aa927ab61f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1aff43dda22abcb1058a24562373a9003b35f90956504bab35dbb2adba80aeaa"
+  },
+  "id": "Xq6NCr4w3YONkcRO",
+  "tags": []
+}
